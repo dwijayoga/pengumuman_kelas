@@ -28,6 +28,28 @@ TV berbunyi, menampilkan pesan besar-besar, dan bisa membacakannya dengan suara.
 - Tekan **OK** di remote untuk menutup pengumuman yang sedang tampil.
 - Fitur "bacakan" memakai suara bahasa Indonesia bawaan TV. Kalau TV tidak punya suara itu, yang terdengar hanya bunyi bel.
 
+## Status TV di HP guru
+
+- Di bagian atas `guru.html` ada **Status TV**: 🟢 berarti halaman TV terbuka, 🔴 berarti tidak menjawab
+  (tab ditutup, TV mati, atau internet putus).
+- Setelah mengirim, HP menampilkan **✓ Sudah tampil di TV**. Kalau tidak ada konfirmasi dalam 10 detik,
+  muncul peringatan. Pesan tetap tersimpan dan akan muncul saat halaman TV dibuka lagi.
+
+## Supaya siswa tidak bisa menutup halaman TV
+
+Halaman web tidak bisa mencegah tab ditutup. Pilihan dari yang paling mudah:
+
+1. **Simpan remote TV di meja guru.**
+2. **Pakai browser kiosk** seperti *Fully Kiosk Browser* (cari "Fully Kiosk" di situs resminya; untuk TV
+   biasanya dipasang lewat aplikasi *Downloader*). Atur:
+   - Start URL: alamat `tv.html`
+   - Launch on Boot: aktif (langsung terbuka saat TV dinyalakan)
+   - Keep Screen On: aktif
+   - Autoplay audio/video: aktif (suara langsung jalan tanpa menekan OK)
+   - Kiosk Mode + PIN: mengunci TV di halaman ini (fitur berbayar, lisensi per perangkat)
+3. Setelah sekali diaktifkan, halaman TV yang dimuat ulang langsung masuk ke layar utama tanpa
+   layar "Aktifkan". Untuk melihat kode atau membuat kode baru, buka `tv.html?setup=1`.
+
 ## Keamanan
 
 Siapa pun yang tahu kode kelas bisa mengirim pesan ke TV itu. Jangan tunjukkan kode ke siswa.

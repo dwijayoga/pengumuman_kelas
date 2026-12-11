@@ -54,6 +54,8 @@
     border: 0; background: #3ccf6e; color: #08301a; cursor: pointer; margin-top: 3vh;
   }
   button:focus { outline: .6vh solid #ffd34d; outline-offset: .6vh; }
+  .banner { position: fixed; left: 0; right: 0; bottom: 0; background: #ffd34d; color: #3a2a00; text-align: center;
+    font-size: 3vh; font-weight: 700; padding: 1.5vh; z-index: 5; }
   .kecil { font-size: 2.4vh; color: #7fa3c4; }
   .tombol-kecil { font-size: 2.4vh; padding: 1vh 2vw; background: #1d4569; color: #cfe3f5; margin: 0 0 0 1vw; }
 </style>
@@ -72,6 +74,8 @@
     </div>
   </div>
 </div>
+
+<div class="banner" id="banner" hidden>🔇 Suara belum aktif. Tekan OK di remote.</div>
 
 <div class="mulai" id="mulai">
   <h2>Layar Pengumuman Kelas</h2>
@@ -189,6 +193,17 @@
     el('teksStatus').textContent = teks;
     el('titik').className = 'titik ' + (kelas || '');
   }
+  // Kirim kabar balik ke HP guru: TV masih terbuka / pesan sudah tampil.
+  function suaraAktif() { return !!(audio && audio.state === 'running'); }
+  function lapor(jenis, id) {
+    var tags = [jenis, suaraAktif() ? 'suara-on' : 'suara-off'];
+    if (id) tags.push('id-' + id);
+    try {
+      fetch(PK.SERVER, { method: 'POST', body: JSON.stringify({ topic: PK.topik(kode) + '-status', message: jenis, tags: tags }) })
+        .catch(function () {});
+    } catch (x) {}
+  }
+
   function sambung() {
     if (es) es.close();
     var url = PK.SERVER + '/' + PK.topik(kode) + '/sse';
@@ -201,7 +216,11 @@
       if (p.event !== 'message') return;
       var lama = (Date.now() / 1000 - (p.time || 0)) > 600; // pesan > 10 menit: tampil tanpa bunyi
       idTerakhir = p.id; localStorage.setItem('pk_id_terakhir_' + kode, p.id);
+      var tags = p.tags || [];
+      var umur = Date.now() / 1000 - (p.time || 0);
+      if (tags.indexOf('ping') >= 0) { if (umur < 60) lapor('pong'); return; }
       tampilkan(p, !lama);
+      if (!lama && tags.indexOf('hapus') < 0) lapor('ack', p.id);
     };
     es.onerror = function () {
       status('Terputus — mencoba lagi…', 'off');
@@ -211,23 +230,49 @@
     };
   }
 
-  el('tombolMulai').onclick = function () {
-    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {}
-    if ('speechSynthesis' in window) speechSynthesis.getVoices();
-    bunyi(false);
-    jagaLayar();
+  function siapkanAudio() {
+    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} }
+    if (audio && audio.state === 'suspended') audio.resume();
+  }
+  function layarPenuh() {
     var d = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
     var fs = d.requestFullscreen || d.webkitRequestFullscreen;
-    if (fs) try { fs.call(d); } catch (x) {}
+    if (fs) try { var h = fs.call(d); if (h && h.catch) h.catch(function () {}); } catch (x) {}
+  }
+  function cekBanner() {
+    el('banner').hidden = suaraAktif() || el('mulai').style.display !== 'none';
+  }
+  // Setiap tekanan tombol/klik: aktifkan suara & layar penuh kalau belum.
+  function aktifkan() {
+    siapkanAudio(); layarPenuh(); jagaLayar();
+    if ('speechSynthesis' in window) speechSynthesis.getVoices();
+    setTimeout(cekBanner, 300);
+  }
+
+  el('tombolMulai').onclick = function () {
+    aktifkan();
+    bunyi(false);
+    localStorage.setItem('pk_sudah_aktif', '1');
     el('mulai').style.display = 'none';
   };
 
-  // Tekan OK/Enter di remote kapan saja untuk menutup pengumuman.
   document.addEventListener('keydown', function (e) {
-    if (el('mulai').style.display === 'none' && (e.key === 'Enter' || e.keyCode === 13)) {
-      tampilkan({ tags: ['hapus'] }, false);
-    }
+    if (el('mulai').style.display !== 'none') return;
+    var sebelumnya = suaraAktif();
+    aktifkan();
+    // Tekan OK/Enter untuk menutup pengumuman (kecuali tekanan pertama yang mengaktifkan suara).
+    if (sebelumnya && (e.key === 'Enter' || e.keyCode === 13)) tampilkan({ tags: ['hapus'] }, false);
   });
+  document.addEventListener('click', function () { if (el('mulai').style.display === 'none') aktifkan(); });
+
+  // Sudah pernah diaktifkan di TV ini (mis. setelah TV dinyalakan ulang / halaman dimuat ulang):
+  // langsung ke layar utama. Di browser kiosk yang mengizinkan autoplay, suara langsung aktif.
+  if (localStorage.getItem('pk_sudah_aktif') && !/[?&]setup/.test(location.search)) {
+    el('mulai').style.display = 'none';
+    siapkanAudio(); jagaLayar();
+    setTimeout(cekBanner, 500);
+  }
 
   sambung();
 })();
