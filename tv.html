@@ -195,14 +195,26 @@
   }
   // Kirim kabar balik ke HP guru: TV masih terbuka / pesan sudah tampil.
   function suaraAktif() { return !!(audio && audio.state === 'running'); }
-  function lapor(jenis, id) {
+  function lapor(jenis, id, nonce) {
     var tags = [jenis, suaraAktif() ? 'suara-on' : 'suara-off'];
     if (id) tags.push('id-' + id);
+    if (nonce) tags.push(nonce);
     try {
       fetch(PK.SERVER, { method: 'POST', body: JSON.stringify({ topic: PK.topik(kode) + '-status', message: jenis, tags: tags }) })
         .catch(function () {});
     } catch (x) {}
   }
+
+  // Penjaga koneksi: kalau 2 menit tidak ada kabar dari server (mis. WiFi TV sempat tidur),
+  // atau TV/halaman baru "bangun" lagi, sambung ulang.
+  var terakhirTerdengar = Date.now();
+  setInterval(function () {
+    if (Date.now() - terakhirTerdengar > 120000) { status('Menyambung ulang…', ''); sambung(); }
+  }, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && Date.now() - terakhirTerdengar > 60000) sambung();
+  });
+  window.addEventListener('online', function () { sambung(); });
 
   function sambung() {
     if (es) es.close();
@@ -210,15 +222,24 @@
     // Ambil pesan yang terlewat saat koneksi terputus (maks. 1 jam terakhir).
     url += '?since=' + (idTerakhir || 'none');
     es = new EventSource(url);
-    es.onopen = function () { status('Tersambung', 'on'); tundaUlang = 2000; };
+    terakhirTerdengar = Date.now();
+    es.onopen = function () { status('Tersambung', 'on'); tundaUlang = 2000; terakhirTerdengar = Date.now(); };
+    // ntfy mengirim "keepalive" kira-kira tiap 45 detik; dipakai untuk mendeteksi koneksi yang diam-diam mati.
+    es.addEventListener('keepalive', function () { terakhirTerdengar = Date.now(); });
+    es.addEventListener('open', function () { terakhirTerdengar = Date.now(); });
     es.onmessage = function (e) {
+      terakhirTerdengar = Date.now();
       var p; try { p = JSON.parse(e.data); } catch (x) { return; }
       if (p.event !== 'message') return;
       var lama = (Date.now() / 1000 - (p.time || 0)) > 600; // pesan > 10 menit: tampil tanpa bunyi
       idTerakhir = p.id; localStorage.setItem('pk_id_terakhir_' + kode, p.id);
       var tags = p.tags || [];
       var umur = Date.now() / 1000 - (p.time || 0);
-      if (tags.indexOf('ping') >= 0) { if (umur < 60) lapor('pong'); return; }
+      if (tags.indexOf('ping') >= 0) {
+        var nonce = tags.filter(function (t) { return t.indexOf('n-') === 0; })[0];
+        if (umur < 60) lapor('pong', null, nonce);
+        return;
+      }
       tampilkan(p, !lama);
       if (!lama && tags.indexOf('hapus') < 0) lapor('ack', p.id);
     };

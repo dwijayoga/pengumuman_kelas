@@ -142,7 +142,11 @@
     kirim({ title: judul || undefined, message: isi, priority: el('penting').checked ? 5 : 3, tags: tags }, this)
       .then(function (hasil) {
         info('Terkirim, menunggu konfirmasi dari TV…');
-        if (hasil && hasil.id) {
+        if (hasil && hasil.id && ackDiterima[hasil.id] !== undefined) {
+          // Konfirmasi TV datang lebih cepat daripada jawaban server.
+          var c = ackDiterima[hasil.id];
+          info('✓ Sudah tampil di TV' + c + ' · ' + jam(), c ? 'gagal' : 'ok');
+        } else if (hasil && hasil.id) {
           tungguAck[hasil.id] = setTimeout(function () {
             delete tungguAck[hasil.id];
             info('⚠ Terkirim, tetapi TV belum menampilkannya. Cek apakah halaman TV masih terbuka. Pesan akan muncul saat halaman TV dibuka lagi.', 'gagal');
@@ -181,22 +185,28 @@
   }
 
   // ---------- Kabar balik dari TV ----------
-  var esStatus = null, tungguPong = null, tungguAck = {};
+  var esStatus = null, tungguPong = null, tungguAck = {}, ackDiterima = {};
   function statusTv(teks, kelas) { el('statusTv').textContent = teks; el('statusTv').className = kelas || ''; }
   function jam() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); }
   function dengarStatus() {
     if (esStatus) esStatus.close();
     if (!kode) return;
-    esStatus = new EventSource(PK.SERVER + '/' + PK.topik(kode) + '-status/sse');
+    // "since" = beberapa detik lalu: jawaban TV tetap tertangkap walau koneksi HP lambat tersambung.
+    var sejak = Math.floor(Date.now() / 1000) - 3;
+    esStatus = new EventSource(PK.SERVER + '/' + PK.topik(kode) + '-status/sse?since=' + sejak);
     esStatus.onmessage = function (e) {
       var p; try { p = JSON.parse(e.data); } catch (x) { return; }
       if (p.event !== 'message') return;
       var tags = p.tags || [];
       var suaraMati = tags.indexOf('suara-off') >= 0;
       var catatan = suaraMati ? ' (suara belum aktif, tekan OK di remote TV)' : '';
-      clearTimeout(tungguPong);
-      statusTv('🟢 Halaman TV terbuka' + catatan + ' · ' + jam(), suaraMati ? 'gagal' : 'ok');
+      // Hanya jawaban atas pemeriksaan yang sedang berjalan yang dihitung (bukan jawaban lama).
+      if (nonceSekarang && tags.indexOf('n-' + nonceSekarang) >= 0) {
+        clearTimeout(tungguPong); pingUlang.forEach(clearTimeout); pingUlang = []; nonceSekarang = '';
+        statusTv('🟢 Halaman TV terbuka' + catatan + ' · ' + jam(), suaraMati ? 'gagal' : 'ok');
+      }
       tags.forEach(function (t) {
+        if (t.indexOf('id-') === 0) ackDiterima[t.slice(3)] = catatan;
         if (t.indexOf('id-') === 0 && tungguAck[t.slice(3)]) {
           clearTimeout(tungguAck[t.slice(3)]); delete tungguAck[t.slice(3)];
           info('✓ Sudah tampil di TV' + catatan + ' · ' + jam(), suaraMati ? 'gagal' : 'ok');
@@ -204,24 +214,34 @@
       });
     };
   }
+  var pingUlang = [], nonceSekarang = '';
+  function kirimPing() {
+    return fetch(PK.SERVER, { method: 'POST', body: JSON.stringify({ topic: PK.topik(kode), message: 'ping', tags: ['ping', 'n-' + nonceSekarang] }) });
+  }
   function cekTv() {
     if (!kode) return;
-    statusTv('memeriksa…');
+    statusTv('memeriksa…', '');
+    nonceSekarang = PK.buatKode();
     clearTimeout(tungguPong);
+    pingUlang.forEach(clearTimeout); pingUlang = [];
+    // Buka ulang koneksi (bisa sudah mati kalau HP tadi di layar kunci), lalu tanya TV.
+    dengarStatus();
+    kirimPing().catch(function () {
+      clearTimeout(tungguPong); pingUlang.forEach(clearTimeout);
+      statusTv('✗ HP tidak bisa menghubungi server. Cek internet HP, lalu tekan Cek.', 'gagal');
+    });
+    // Tanya lagi dua kali kalau belum dijawab (TV mungkin sedang menyambung ulang).
+    pingUlang.push(setTimeout(function () { kirimPing().catch(function () {}); }, 7000));
+    pingUlang.push(setTimeout(function () { kirimPing().catch(function () {}); }, 14000));
     tungguPong = setTimeout(function () {
-      statusTv('🔴 TV tidak menjawab. Halaman TV mungkin ditutup, TV mati, atau internet TV putus.', 'gagal');
-    }, 10000);
-    // Beri waktu koneksi status tersambung dulu, lalu kirim ping.
-    setTimeout(function () {
-      fetch(PK.SERVER, { method: 'POST', body: JSON.stringify({ topic: PK.topik(kode), message: 'ping', tags: ['ping'] }) })
-        .catch(function () { clearTimeout(tungguPong); statusTv('✗ HP tidak terhubung internet', 'gagal'); });
-    }, 1000);
+      statusTv('🔴 TV belum menjawab. Kemungkinan: halaman TV ditutup, TV mati/standby, screensaver aktif, atau WiFi TV putus. Tekan Cek untuk mencoba lagi.', 'gagal');
+    }, 20000);
   }
   el('cekTv').onclick = cekTv;
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cekTv(); });
 
   var tampilBagianAsli = tampilBagian;
-  tampilBagian = function () { tampilBagianAsli(); if (kode) { dengarStatus(); cekTv(); } };
+  tampilBagian = function () { tampilBagianAsli(); if (kode) cekTv(); };
 
   tampilBagian();
 })();
