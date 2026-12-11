@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layar Pengumuman Kelas</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0f2a44; color: #fff; overflow: hidden;
+  }
+  .layar { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .atas {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 2vh 3vw; font-size: 2.6vh; color: #b9d3ea;
+  }
+  .status { display: flex; align-items: center; gap: .6em; }
+  .titik { width: .8em; height: .8em; border-radius: 50%; background: #e0a030; }
+  .titik.on { background: #3ccf6e; }
+  .titik.off { background: #e04848; }
+  .tengah { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 5vw; }
+  .tunggu { text-align: center; }
+  .jam { font-size: 22vh; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+  .tanggal { font-size: 4vh; color: #b9d3ea; margin-top: 2vh; }
+  .ket { font-size: 2.6vh; color: #7fa3c4; margin-top: 6vh; }
+
+  .kartu {
+    width: 100%; max-width: 92vw; background: #fff; color: #10243a;
+    border-radius: 3vh; padding: 5vh 5vw; box-shadow: 0 2vh 6vh rgba(0,0,0,.35);
+    border-top: 2.2vh solid #2f80d1; animation: masuk .5s ease-out;
+  }
+  .kartu.penting { border-top-color: #d93a3a; }
+  .kartu .label { font-size: 3vh; font-weight: 700; color: #2f80d1; text-transform: uppercase; letter-spacing: .08em; }
+  .kartu.penting .label { color: #d93a3a; }
+  .kartu h1 { font-size: 7vh; margin: 1.5vh 0 0; line-height: 1.15; }
+  .kartu .isi { font-size: 6vh; line-height: 1.35; margin-top: 2.5vh; white-space: pre-wrap; word-wrap: break-word; }
+  .kartu .waktu { font-size: 2.6vh; color: #6b7f93; margin-top: 3vh; }
+  @keyframes masuk { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  .kedip { animation: kedip 1s ease-in-out 3; }
+  @keyframes kedip { 50% { background: #d93a3a; } }
+
+  .mulai {
+    position: fixed; inset: 0; background: #0f2a44; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 4vw; z-index: 10;
+  }
+  .mulai h2 { font-size: 5vh; margin: 0 0 2vh; }
+  .mulai p { font-size: 3vh; color: #b9d3ea; max-width: 70vw; margin: 1vh 0; }
+  .kodebesar { font-size: 11vh; font-weight: 800; letter-spacing: .08em; background: #fff; color: #0f2a44;
+    padding: 1vh 4vw; border-radius: 2vh; margin: 3vh 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  button {
+    font: inherit; font-size: 4vh; font-weight: 700; padding: 2vh 5vw; border-radius: 1.5vh;
+    border: 0; background: #3ccf6e; color: #08301a; cursor: pointer; margin-top: 3vh;
+  }
+  button:focus { outline: .6vh solid #ffd34d; outline-offset: .6vh; }
+  .kecil { font-size: 2.4vh; color: #7fa3c4; }
+  .tombol-kecil { font-size: 2.4vh; padding: 1vh 2vw; background: #1d4569; color: #cfe3f5; margin: 0 0 0 1vw; }
+</style>
+</head>
+<body>
+<div class="layar">
+  <div class="atas">
+    <div class="status"><span id="titik" class="titik"></span><span id="teksStatus">Menyambung…</span></div>
+    <div>Kode kelas: <b id="kodeAtas"></b></div>
+  </div>
+  <div class="tengah" id="tengah">
+    <div class="tunggu" id="tunggu">
+      <div class="jam" id="jam">--:--</div>
+      <div class="tanggal" id="tanggal"></div>
+      <div class="ket">Belum ada pengumuman</div>
+    </div>
+  </div>
+</div>
+
+<div class="mulai" id="mulai">
+  <h2>Layar Pengumuman Kelas</h2>
+  <p>Ketik kode ini di HP guru (halaman <b>guru.html</b>):</p>
+  <div class="kodebesar" id="kodeBesar"></div>
+  <p>Tekan tombol di bawah dengan remote (OK) agar TV diizinkan membunyikan suara.</p>
+  <button id="tombolMulai" autofocus>▶ Aktifkan Layar &amp; Suara</button>
+  <p class="kecil" style="margin-top:4vh">Ingin kode baru? <button class="tombol-kecil" id="tombolKodeBaru">Buat kode baru</button></p>
+</div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  var KUNCI = 'pk_kode_tv';
+  var kode = PK.ambilKode(KUNCI);
+  if (!kode) { kode = PK.buatKode(); localStorage.setItem(KUNCI, kode); }
+
+  var el = function (id) { return document.getElementById(id); };
+  el('kodeBesar').textContent = PK.tampilKode(kode);
+  el('kodeAtas').textContent = PK.tampilKode(kode);
+
+  el('tombolKodeBaru').onclick = function () {
+    if (!confirm('Buat kode baru? HP guru harus memakai kode yang baru.')) return;
+    localStorage.setItem(KUNCI, PK.buatKode());
+    location.href = location.pathname;
+  };
+
+  // ---------- Jam ----------
+  function jam() {
+    var d = new Date();
+    el('jam').textContent = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    el('tanggal').textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  jam(); setInterval(jam, 10000);
+
+  // ---------- Suara ----------
+  var audio = null;
+  function nada(frek, mulai, lama, vol) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = frek;
+    g.gain.setValueAtTime(0.0001, audio.currentTime + mulai);
+    g.gain.exponentialRampToValueAtTime(vol, audio.currentTime + mulai + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + mulai + lama);
+    o.connect(g); g.connect(audio.destination);
+    o.start(audio.currentTime + mulai); o.stop(audio.currentTime + mulai + lama + 0.05);
+  }
+  function bunyi(penting) {
+    if (!audio) return 0;
+    if (audio.state === 'suspended') audio.resume();
+    // Ding-dong ala bel sekolah; versi "penting" diulang dua kali.
+    var urutan = [[784, 0], [659, 0.45], [523, 0.9]];
+    var ulang = penting ? 2 : 1;
+    for (var r = 0; r < ulang; r++) {
+      for (var i = 0; i < urutan.length; i++) nada(urutan[i][0], urutan[i][1] + r * 1.6, 1.1, 0.5);
+    }
+    return ulang * 1.6;
+  }
+  function bacakan(teks) {
+    if (!('speechSynthesis' in window) || !teks) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(teks);
+    u.lang = 'id-ID'; u.rate = 0.95;
+    var suara = speechSynthesis.getVoices().filter(function (v) { return /^id/i.test(v.lang); });
+    if (suara.length) u.voice = suara[0];
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- Layar tetap menyala ----------
+  var kunciLayar = null;
+  function jagaLayar() {
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      navigator.wakeLock.request('screen').then(function (k) { kunciLayar = k; }).catch(function () {});
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') jagaLayar();
+  });
+
+  // ---------- Tampilkan pengumuman ----------
+  var tungguAsli = el('tunggu');
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function tampilkan(p, denganSuara) {
+    var tags = p.tags || [];
+    if (tags.indexOf('hapus') >= 0) {
+      el('tengah').innerHTML = '';
+      el('tengah').appendChild(tungguAsli);
+      return;
+    }
+    var penting = (p.priority || 3) >= 4;
+    var waktu = new Date((p.time || Date.now() / 1000) * 1000)
+      .toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    el('tengah').innerHTML =
+      '<div class="kartu' + (penting ? ' penting' : '') + '">' +
+        '<div class="label">' + (penting ? '⚠ Pengumuman Penting' : '📢 Pengumuman') + '</div>' +
+        (p.title ? '<h1>' + escapeHtml(p.title) + '</h1>' : '') +
+        '<div class="isi">' + escapeHtml(p.message || '') + '</div>' +
+        '<div class="waktu">Dikirim pukul ' + waktu + '</div>' +
+      '</div>';
+    if (penting) { document.body.classList.remove('kedip'); void document.body.offsetWidth; document.body.classList.add('kedip'); }
+    if (denganSuara) {
+      var jeda = bunyi(penting);
+      if (tags.indexOf('bacakan') >= 0) {
+        setTimeout(function () { bacakan((p.title ? p.title + '. ' : '') + (p.message || '')); }, jeda * 1000 + 300);
+      }
+    }
+  }
+
+  // ---------- Koneksi ke ntfy ----------
+  var es = null, idTerakhir = localStorage.getItem('pk_id_terakhir_' + kode) || '', tundaUlang = 2000;
+  function status(teks, kelas) {
+    el('teksStatus').textContent = teks;
+    el('titik').className = 'titik ' + (kelas || '');
+  }
+  function sambung() {
+    if (es) es.close();
+    var url = PK.SERVER + '/' + PK.topik(kode) + '/sse';
+    // Ambil pesan yang terlewat saat koneksi terputus (maks. 1 jam terakhir).
+    url += '?since=' + (idTerakhir || 'none');
+    es = new EventSource(url);
+    es.onopen = function () { status('Tersambung', 'on'); tundaUlang = 2000; };
+    es.onmessage = function (e) {
+      var p; try { p = JSON.parse(e.data); } catch (x) { return; }
+      if (p.event !== 'message') return;
+      var lama = (Date.now() / 1000 - (p.time || 0)) > 600; // pesan > 10 menit: tampil tanpa bunyi
+      idTerakhir = p.id; localStorage.setItem('pk_id_terakhir_' + kode, p.id);
+      tampilkan(p, !lama);
+    };
+    es.onerror = function () {
+      status('Terputus — mencoba lagi…', 'off');
+      es.close();
+      setTimeout(sambung, tundaUlang);
+      tundaUlang = Math.min(tundaUlang * 2, 60000);
+    };
+  }
+
+  el('tombolMulai').onclick = function () {
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {}
+    if ('speechSynthesis' in window) speechSynthesis.getVoices();
+    bunyi(false);
+    jagaLayar();
+    var d = document.documentElement;
+    var fs = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (fs) try { fs.call(d); } catch (x) {}
+    el('mulai').style.display = 'none';
+  };
+
+  // Tekan OK/Enter di remote kapan saja untuk menutup pengumuman.
+  document.addEventListener('keydown', function (e) {
+    if (el('mulai').style.display === 'none' && (e.key === 'Enter' || e.keyCode === 13)) {
+      tampilkan({ tags: ['hapus'] }, false);
+    }
+  });
+
+  sambung();
+})();
+</script>
+</body>
+</html>

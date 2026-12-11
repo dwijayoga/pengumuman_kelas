@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f2a44">
+<title>Kirim Pengumuman Kelas</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef3f8; color: #10243a; }
+  header { background: #0f2a44; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  header button { background: #1d4569; color: #cfe3f5; font-size: 13px; padding: 6px 10px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .kotak { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+  input[type=text], textarea {
+    width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #c5d3e0; border-radius: 10px; background: #fbfdff;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  .baris { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .pilih { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 8px 0; }
+  .pilih input { width: 20px; height: 20px; }
+  button { font: inherit; border: 0; border-radius: 10px; cursor: pointer; }
+  .kirim { width: 100%; font-size: 18px; font-weight: 700; padding: 14px; background: #2f80d1; color: #fff; margin-top: 12px; }
+  .kirim:disabled { background: #8fb3d8; }
+  .hapus { width: 100%; font-size: 15px; padding: 10px; background: #e5ecf3; color: #33506b; margin-top: 8px; }
+  .templat { display: flex; flex-wrap: wrap; gap: 8px; }
+  .templat button { background: #e5ecf3; color: #1d4569; font-size: 14px; padding: 8px 10px; }
+  .info { font-size: 14px; margin-top: 10px; min-height: 1.2em; }
+  .ok { color: #1f8a4c; } .gagal { color: #c43333; }
+  .riwayat { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .riwayat li { border-top: 1px solid #e5ecf3; padding: 8px 0; }
+  .riwayat small { color: #6b7f93; }
+  .kode-input { text-transform: uppercase; letter-spacing: .1em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .kecil { font-size: 13px; color: #6b7f93; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📢 Pengumuman Kelas</h1>
+  <button id="gantiKode" hidden>Kode: <span id="kodeAtas"></span></button>
+</header>
+<main>
+  <!-- Langkah 1: hubungkan ke TV -->
+  <section class="kotak" id="bagianKode">
+    <label for="inputKode">Masukkan kode yang tampil di layar TV</label>
+    <input type="text" id="inputKode" class="kode-input" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters">
+    <button class="kirim" id="simpanKode">Hubungkan</button>
+    <p class="kecil">Kode disimpan di HP ini, jadi cukup sekali. Jangan bagikan kode ke siswa.</p>
+  </section>
+
+  <!-- Langkah 2: kirim pengumuman -->
+  <section id="bagianKirim" hidden>
+    <div class="kotak">
+      <label for="judul">Judul (boleh kosong)</label>
+      <input type="text" id="judul" placeholder="mis. Tugas Matematika" maxlength="80">
+      <label for="isi" style="margin-top:12px">Isi pengumuman / instruksi</label>
+      <textarea id="isi" placeholder="Tulis pesan untuk siswa…" maxlength="1000"></textarea>
+      <div class="pilih"><input type="checkbox" id="penting"><label for="penting" style="margin:0;font-weight:400">⚠ Penting (bunyi 2× &amp; warna merah)</label></div>
+      <div class="pilih"><input type="checkbox" id="bacakan" checked><label for="bacakan" style="margin:0;font-weight:400">🔊 Bacakan dengan suara di TV</label></div>
+      <button class="kirim" id="tombolKirim">Kirim ke TV</button>
+      <button class="hapus" id="tombolHapus">Bersihkan layar TV</button>
+      <div class="info" id="info"></div>
+    </div>
+
+    <div class="kotak">
+      <label>Templat cepat</label>
+      <div class="templat" id="templat"></div>
+    </div>
+
+    <div class="kotak">
+      <label>Terkirim dari HP ini</label>
+      <ul class="riwayat" id="riwayat"><li class="kecil">Belum ada.</li></ul>
+    </div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  var KUNCI = 'pk_kode_guru';
+  var el = function (id) { return document.getElementById(id); };
+  var kode = PK.ambilKode(KUNCI);
+
+  var TEMPLAT = [
+    ['Kerjakan LKS', 'Kerjakan LKS halaman ... nomor ... sampai ... Dikumpulkan di meja guru.'],
+    ['Baca buku', 'Baca buku paket halaman ... lalu buat ringkasan di buku tulis.'],
+    ['Guru terlambat', 'Ibu/Bapak akan datang sebentar lagi. Tetap tenang dan siapkan buku pelajaran.'],
+    ['Tenang', 'Mohon tenang. Kerjakan tugas masing-masing.'],
+    ['Kumpulkan tugas', 'Ketua kelas, tolong kumpulkan tugas teman-teman dan bawa ke ruang guru.'],
+    ['Persiapan pulang', 'Rapikan meja dan kursi, buang sampah, lalu bersiap pulang.']
+  ];
+  TEMPLAT.forEach(function (t) {
+    var b = document.createElement('button');
+    b.textContent = t[0];
+    b.onclick = function () { el('isi').value = t[1]; el('isi').focus(); };
+    el('templat').appendChild(b);
+  });
+
+  function tampilBagian() {
+    var ada = !!kode;
+    el('bagianKode').hidden = ada;
+    el('bagianKirim').hidden = !ada;
+    el('gantiKode').hidden = !ada;
+    if (ada) el('kodeAtas').textContent = PK.tampilKode(kode);
+    tampilRiwayat();
+  }
+
+  el('simpanKode').onclick = function () {
+    var k = PK.rapikanKode(el('inputKode').value);
+    if (!PK.kodeValid(k)) { alert('Kode tidak valid. Periksa lagi kode di layar TV.'); return; }
+    kode = k; localStorage.setItem(KUNCI, k); tampilBagian();
+  };
+  el('gantiKode').onclick = function () {
+    if (!confirm('Ganti kode kelas / hubungkan ke TV lain?')) return;
+    kode = ''; localStorage.removeItem(KUNCI);
+    el('inputKode').value = ''; tampilBagian();
+  };
+
+  function info(teks, kelas) { el('info').textContent = teks; el('info').className = 'info ' + (kelas || ''); }
+
+  function kirim(data, tombol) {
+    tombol.disabled = true; info('Mengirim…');
+    data.topic = PK.topik(kode);
+    return fetch(PK.SERVER, { method: 'POST', body: JSON.stringify(data) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .finally(function () { tombol.disabled = false; });
+  }
+
+  el('tombolKirim').onclick = function () {
+    var isi = el('isi').value.trim(), judul = el('judul').value.trim();
+    if (!isi) { info('Isi pengumuman masih kosong.', 'gagal'); el('isi').focus(); return; }
+    var tags = [];
+    if (el('bacakan').checked) tags.push('bacakan');
+    kirim({ title: judul || undefined, message: isi, priority: el('penting').checked ? 5 : 3, tags: tags }, this)
+      .then(function () {
+        info('✓ Terkirim ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }), 'ok');
+        simpanRiwayat(judul, isi);
+        el('isi').value = ''; el('judul').value = ''; el('penting').checked = false;
+      })
+      .catch(function (e) { info('✗ Gagal mengirim (' + e.message + '). Cek internet HP.', 'gagal'); });
+  };
+
+  el('tombolHapus').onclick = function () {
+    kirim({ message: '(layar dibersihkan)', tags: ['hapus'] }, this)
+      .then(function () { info('✓ Layar TV dibersihkan', 'ok'); })
+      .catch(function (e) { info('✗ Gagal (' + e.message + ')', 'gagal'); });
+  };
+
+  function ambilRiwayat() { try { return JSON.parse(localStorage.getItem('pk_riwayat') || '[]'); } catch (e) { return []; } }
+  function simpanRiwayat(judul, isi) {
+    var r = ambilRiwayat(); r.unshift({ j: judul, i: isi, t: Date.now() });
+    localStorage.setItem('pk_riwayat', JSON.stringify(r.slice(0, 10))); tampilRiwayat();
+  }
+  function tampilRiwayat() {
+    var r = ambilRiwayat(), ul = el('riwayat');
+    if (!r.length) return;
+    ul.innerHTML = '';
+    r.forEach(function (x) {
+      var li = document.createElement('li');
+      var w = new Date(x.t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      li.innerHTML = '<small></small><br>';
+      li.firstChild.textContent = w + (x.j ? ' · ' + x.j : '');
+      li.appendChild(document.createTextNode(x.i));
+      li.onclick = function () { el('judul').value = x.j || ''; el('isi').value = x.i; window.scrollTo(0, 0); };
+      ul.appendChild(li);
+    });
+  }
+
+  tampilBagian();
+})();
+</script>
+</body>
+</html>
