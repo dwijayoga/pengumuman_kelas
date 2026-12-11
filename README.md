@@ -23,8 +23,9 @@ TV berbunyi, menampilkan pesan besar-besar, dan bisa membacakannya dengan suara.
 
 - Matikan screensaver/Ambient Mode: Settings → System → Ambient mode / Screen saver → *Never*
   (nama menu bisa berbeda tiap merek). Kalau tidak dimatikan, browser bisa tertutup oleh screensaver.
-- Biarkan browser terbuka di halaman TV. Kalau TV dimatikan lalu dinyalakan lagi, buka halaman itu lagi
-  dan tekan **Aktifkan** sekali lagi. Browser mewajibkan satu kali tekan tombol supaya halaman boleh membunyikan suara.
+- Biarkan browser terbuka di halaman TV. Kalau TV dimatikan lalu dinyalakan lagi, buka halaman itu lagi.
+  Kalau muncul pita kuning "Suara belum aktif", tekan OK sekali di remote. Browser biasa mewajibkan
+  satu kali tekan tombol supaya halaman boleh membunyikan suara.
 - Tekan **OK** di remote untuk menutup pengumuman yang sedang tampil.
 - Fitur "bacakan" memakai suara bahasa Indonesia bawaan TV. Kalau TV tidak punya suara itu, yang terdengar hanya bunyi bel.
 
