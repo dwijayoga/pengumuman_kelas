@@ -68,6 +68,7 @@
       <button class="kirim" id="tombolKirim">Kirim ke TV</button>
       <button class="hapus" id="tombolHapus">Bersihkan layar TV</button>
       <div class="info" id="info"></div>
+      <div class="info" id="infoBaca"></div>
     </div>
 
     <div class="kotak">
@@ -80,10 +81,10 @@
       <ul class="riwayat" id="riwayat"><li class="kecil">Belum ada.</li></ul>
     </div>
   </section>
-  <p class="kecil" style="text-align:center">Versi 4 · 11 Des 2026</p>
+  <p class="kecil" style="text-align:center">Versi 5 · 12 Des 2026</p>
 </main>
 
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script>
 (function () {
   var KUNCI = 'pk_kode_guru';
@@ -143,6 +144,8 @@
     kirim({ title: judul || undefined, message: isi, priority: el('penting').checked ? 5 : 3, tags: tags }, this)
       .then(function (hasil) {
         info('Terkirim, menunggu konfirmasi dari TV…');
+        el('infoBaca').textContent = '';
+        if (hasil && hasil.id) idTerakhirDikirim = hasil.id;
         if (hasil && hasil.id && ackDiterima[hasil.id] !== undefined) {
           // Konfirmasi TV datang lebih cepat daripada jawaban server.
           var c = ackDiterima[hasil.id];
@@ -186,7 +189,7 @@
   }
 
   // ---------- Kabar balik dari TV ----------
-  var esStatus = null, tungguPong = null, tungguAck = {}, ackDiterima = {};
+  var esStatus = null, tungguPong = null, tungguAck = {}, ackDiterima = {}, idTerakhirDikirim = '';
   function statusTv(teks, kelas) { el('statusTv').textContent = teks; el('statusTv').className = kelas || ''; }
   function jam() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); }
   function dengarStatus() {
@@ -205,6 +208,18 @@
       if (nonceSekarang && tags.indexOf('n-' + nonceSekarang) >= 0) {
         clearTimeout(tungguPong); pingUlang.forEach(clearTimeout); pingUlang = []; nonceSekarang = '';
         statusTv('🟢 Halaman TV terbuka' + catatan + ' · ' + jam(), suaraMati ? 'gagal' : 'ok');
+      }
+      // Laporan apakah pesan terakhir berhasil dibacakan.
+      if (tags.indexOf('baca') >= 0 && tags.indexOf('id-' + idTerakhirDikirim) >= 0) {
+        var ib = el('infoBaca');
+        if (tags.indexOf('baca-gagal') >= 0) {
+          ib.textContent = '⚠ Bel berbunyi, tetapi TV tidak bisa membacakan pesan. Cek volume TV atau koneksi internet TV.';
+          ib.className = 'info gagal';
+        } else {
+          ib.textContent = '🔊 Sedang dibacakan di TV' + (tags.indexOf('baca-google') >= 0 ? ' (suara Google)' : '');
+          ib.className = 'info ok';
+        }
+        return;
       }
       tags.forEach(function (t) {
         if (t.indexOf('id-') === 0) ackDiterima[t.slice(3)] = catatan;

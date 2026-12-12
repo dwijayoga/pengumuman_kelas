@@ -27,7 +27,9 @@ TV berbunyi, menampilkan pesan besar-besar, dan bisa membacakannya dengan suara.
   Kalau muncul pita kuning "Suara belum aktif", tekan OK sekali di remote. Browser biasa mewajibkan
   satu kali tekan tombol supaya halaman boleh membunyikan suara.
 - Tekan **OK** di remote untuk menutup pengumuman yang sedang tampil.
-- Fitur "bacakan" memakai suara bahasa Indonesia bawaan TV. Kalau TV tidak punya suara itu, yang terdengar hanya bunyi bel.
+- Fitur "bacakan" memakai suara bahasa Indonesia bawaan TV. Kalau browser TV tidak punya suara itu,
+  TV memakai suara Google Translate (isi pesan dikirim ke Google untuk diubah jadi suara, dan TV perlu internet).
+  HP guru menampilkan apakah pesan berhasil dibacakan.
 
 ## Status TV di HP guru
 

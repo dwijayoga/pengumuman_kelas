@@ -64,7 +64,7 @@
 <div class="layar">
   <div class="atas">
     <div class="status"><span id="titik" class="titik"></span><span id="teksStatus">Menyambung…</span></div>
-    <div>Kode kelas: <b id="kodeAtas"></b> · <span style="opacity:.7">Versi 4 · 11 Des 2026</span></div>
+    <div>Kode kelas: <b id="kodeAtas"></b> · <span style="opacity:.7">Versi 5 · 12 Des 2026</span></div>
   </div>
   <div class="tengah" id="tengah">
     <div class="tunggu" id="tunggu">
@@ -86,7 +86,7 @@
   <p class="kecil" style="margin-top:4vh">Ingin kode baru? <button class="tombol-kecil" id="tombolKodeBaru">Buat kode baru</button></p>
 </div>
 
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script>
 (function () {
   var KUNCI = 'pk_kode_tv';
@@ -104,10 +104,12 @@
   };
 
   // ---------- Jam ----------
+  // Simpan rujukan di awal: elemen jam dilepas dari layar saat pengumuman tampil.
+  var elJam = el('jam'), elTanggal = el('tanggal');
   function jam() {
     var d = new Date();
-    el('jam').textContent = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    el('tanggal').textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    elJam.textContent = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    elTanggal.textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
   jam(); setInterval(jam, 10000);
 
@@ -133,14 +135,60 @@
     }
     return ulang * 1.6;
   }
-  function bacakan(teks) {
-    if (!('speechSynthesis' in window) || !teks) return;
+  // Membacakan pesan. Cara 1: suara bawaan TV (bahasa Indonesia).
+  // Cara 2 (cadangan): suara Google Translate, untuk browser TV yang tidak punya fitur baca teks.
+  // hasil(cara) dipanggil dengan 'suaratv', 'google' atau 'gagal' untuk dilaporkan ke HP guru.
+  var SUNYI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  var pemutar = null;
+  // Dipanggil saat tombol remote ditekan: browser hanya mengizinkan pemutar suara yang "dibuka" lewat tombol.
+  function bukaPemutar() {
+    if (!pemutar) pemutar = new Audio();
+    if (pemutar.paused) {
+      pemutar.src = SUNYI;
+      try { var h = pemutar.play(); if (h && h.catch) h.catch(function () {}); } catch (x) {}
+    }
+  }
+  function potongTeks(teks) {
+    var bagian = [], sisa = teks.replace(/\s+/g, ' ').trim();
+    while (sisa.length > 180) {
+      var i = Math.max(sisa.lastIndexOf('. ', 180), sisa.lastIndexOf(', ', 180), sisa.lastIndexOf(' ', 180));
+      if (i < 40) i = 180;
+      bagian.push(sisa.slice(0, i + 1).trim()); sisa = sisa.slice(i + 1).trim();
+    }
+    if (sisa) bagian.push(sisa);
+    return bagian;
+  }
+  function bacaGoogle(teks, hasil) {
+    if (!pemutar) pemutar = new Audio();
+    var bagian = potongTeks(teks), ke = 0, sudahLapor = false;
+    function lapor1(c) { if (!sudahLapor) { sudahLapor = true; hasil(c); } }
+    function putar() {
+      if (ke >= bagian.length) return;
+      pemutar.onplaying = function () { lapor1('google'); };
+      pemutar.onended = function () { ke++; putar(); };
+      pemutar.onerror = function () { lapor1('gagal'); };
+      pemutar.src = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=id&client=tw-ob&q=' + encodeURIComponent(bagian[ke]);
+      try {
+        var h = pemutar.play();
+        if (h && h.catch) h.catch(function () { lapor1('gagal'); });
+      } catch (x) { lapor1('gagal'); }
+    }
+    putar();
+  }
+  function bacakan(teks, hasil) {
+    if (!teks) return;
+    var adaTts = ('speechSynthesis' in window) && window.SpeechSynthesisUtterance;
+    var suaraId = adaTts ? speechSynthesis.getVoices().filter(function (v) { return /^id/i.test(v.lang); }) : [];
+    if (!suaraId.length) { bacaGoogle(teks, hasil); return; }
     speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(teks);
-    u.lang = 'id-ID'; u.rate = 0.95;
-    var suara = speechSynthesis.getVoices().filter(function (v) { return /^id/i.test(v.lang); });
-    if (suara.length) u.voice = suara[0];
+    var u = new SpeechSynthesisUtterance(teks), mulai = false;
+    u.lang = 'id-ID'; u.rate = 0.95; u.voice = suaraId[0];
+    u.onstart = function () { mulai = true; hasil('suaratv'); };
     speechSynthesis.speak(u);
+    // Kalau dalam 3 detik suara bawaan tidak mulai, pakai cadangan.
+    setTimeout(function () {
+      if (!mulai && !speechSynthesis.speaking) { speechSynthesis.cancel(); bacaGoogle(teks, hasil); }
+    }, 3000);
   }
 
   // ---------- Layar tetap menyala ----------
@@ -182,7 +230,9 @@
     if (denganSuara) {
       var jeda = bunyi(penting);
       if (tags.indexOf('bacakan') >= 0) {
-        setTimeout(function () { bacakan((p.title ? p.title + '. ' : '') + (p.message || '')); }, jeda * 1000 + 300);
+        setTimeout(function () {
+          bacakan((p.title ? p.title + '. ' : '') + (p.message || ''), function (cara) { lapor('baca', p.id, 'baca-' + cara); });
+        }, jeda * 1000 + 300);
       }
     }
   }
@@ -266,7 +316,7 @@
   }
   // Setiap tekanan tombol/klik: aktifkan suara & layar penuh kalau belum.
   function aktifkan() {
-    siapkanAudio(); layarPenuh(); jagaLayar();
+    siapkanAudio(); bukaPemutar(); layarPenuh(); jagaLayar();
     if ('speechSynthesis' in window) speechSynthesis.getVoices();
     setTimeout(cekBanner, 300);
   }
